@@ -1,0 +1,8 @@
+/target
+/telas
+/gen
+/pronto
+node_modules/
+*.db
+*.db-*
+*.log

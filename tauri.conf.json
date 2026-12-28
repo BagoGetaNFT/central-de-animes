@@ -1,0 +1,9 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Central de Animes",
+  "version": "1.0.0",
+  "identifier": "com.centraldeanimes.rust",
+  "build": { "frontendDist": "./telas" },
+  "app": { "windows": [], "security": { "csp": null, "capabilities": [] } },
+  "bundle": { "active": false, "icon": ["icons/icon.ico"], "copyright": "Central de Animes" }
+}
