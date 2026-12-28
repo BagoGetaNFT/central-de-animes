@@ -3,6 +3,10 @@
 App de Windows, em português, pra acompanhar animes: o que passa na semana, o que vem na próxima
 temporada, quais mangás vão virar anime e onde assistir. Um arquivo só, sem instalar.
 
+**[⬇️ Baixar o app](https://github.com/BagoGetaNFT/central-de-animes/releases/latest)**
+
+![Tela inicial, com os favoritos que têm episódio novo](imagens/inicio.jpg)
+
 ## O que tem
 
 - **Pesquisa** com sugestões enquanto você digita, por nome em inglês, japonês ou português
@@ -11,7 +15,15 @@ temporada, quais mangás vão virar anime e onde assistir. Um arquivo só, sem i
 - **Lançamentos** e **adaptações** de mangá, manhwa e manhua
 - **Onde assistir**: mostra os serviços oficiais de cada anime e procura nos sites que você cadastrar
 - **Janela de assistir** com bloqueio de anúncio, de aba nova e de download
-- Sinopse traduzida pra português, capas +18 desfocadas e backup automático
+- Sinopse traduzida pra português (tradução automática), capas +18 desfocadas e backup automático
+
+## Como é por dentro
+
+| Animes da semana | Calendário da temporada |
+|:---:|:---:|
+| ![Animes da semana, separados por dia](imagens/semana.jpg) | ![Calendário da próxima temporada](imagens/calendario.jpg) |
+| **Pesquisa com sugestões** | **Página do anime** |
+| ![Sugestões aparecendo enquanto digita](imagens/pesquisa.jpg) | ![Sinopse, episódios vistos e onde assistir](imagens/anime.jpg) |
 
 ## Como usar
 
@@ -43,5 +55,5 @@ cargo test         # testes (rode o gerar uma vez antes, pra criar a pasta telas
 - `src/` é o app em Rust com [Tauri](https://tauri.app): janelas, bloqueio de anúncio, banco e API local
 - `web/` são as telas, em React com Tailwind
 
-Dados dos animes: [AniList](https://anilist.co). Este projeto não tem ligação com a AniList, a
+As capas nas fotos são dos seus respectivos donos. Dados dos animes: [AniList](https://anilist.co). Este projeto não tem ligação com a AniList, a
 Crunchyroll ou a Netflix.
