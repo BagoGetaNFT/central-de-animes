@@ -168,12 +168,18 @@ pub fn eh_login(url: &str) -> bool {
     });
     R.is_match(url)
 }
+/// Mesmo site, ou domínios do mesmo serviço (a Prime Video entra pela Amazon e volta).
+pub fn mesmo_site(a: &str, b: &str) -> bool {
+    let servico = |d| crate::logins::do_dominio(d).map(|s| s.id);
+    a == b || (servico(a).is_some() && servico(a) == servico(b))
+}
 pub fn pode_ir(destino: &str, site: &str) -> bool {
-    web(destino) && (site_de(destino) == site || eh_login(destino))
+    web(destino) && (mesmo_site(&site_de(destino), site) || eh_login(destino))
 }
 /// O site mudou de endereço (animes.to -> animes.cc)? Só vale se o nome continua o mesmo.
 pub fn mudou_de_endereco(destino: &str, site: &str) -> bool {
     let nome = |d: &str| d.split('.').next().unwrap_or("").chars().filter(char::is_ascii_alphabetic).collect::<String>().to_lowercase();
     let (a, b) = (nome(site), nome(&site_de(destino)));
-    web(destino) && a.len() >= 5 && b.len() >= 5 && (a.contains(&b) || b.contains(&a))
+    // Serviço com conta não troca de endereço: netflix.xyz é golpe.
+    crate::logins::do_dominio(site).is_none() && crate::logins::do_dominio(&site_de(destino)).is_none() && web(destino) && a.len() >= 5 && b.len() >= 5 && (a.contains(&b) || b.contains(&a))
 }

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { apiGet, apiPost, apiDelete } from '../api.js';
 import { ToggleNsfw } from '../components/ui.jsx';
-import { ehDesktop } from '../lib/leitor.js';
+import EstadoDaBusca from '../components/EstadoDaBusca.jsx';
+import { useEsperarBusca } from '../lib/esperarBusca.js';
+import { ehDesktop, podeLerSites } from '../lib/leitor.js';
 
 export default function ConfigAnime() {
   return (
@@ -19,12 +21,15 @@ export default function ConfigAnime() {
   );
 }
 
+const SEM_LISTA = 'Não consegui carregar os sites.';
+
 function SitesSecao() {
   const [d, setD] = useState({ sites: [], preferido: null });
   const [url, setUrl] = useState('');
   const [erro, setErro] = useState('');
-  const carregar = () => apiGet('/anime/sites').then(setD).catch(() => setErro('Não consegui carregar os sites.'));
+  const carregar = () => apiGet('/anime/sites').then((r) => { setD(r); setErro((e) => (e === SEM_LISTA ? '' : e)); }).catch(() => setErro(SEM_LISTA));
   useEffect(() => { carregar(); }, []);
+  useEsperarBusca(d.sites, carregar);
   const fazer = async (acao, falha) => { setErro(''); try { await acao(); await carregar(); return true; } catch { setErro(falha); return false; } };
 
   async function adicionar(e) {
@@ -44,7 +49,10 @@ function SitesSecao() {
         {d.sites.length === 0 && <p className="text-sm text-gray-500">Nenhum site ainda. A Crunchyroll não precisa: ela já aparece sozinha nos animes que têm lá.</p>}
         {d.sites.map((s) => (
           <div key={s.id} className="flex items-center gap-3 bg-painel2 border border-borda rounded-lg px-3 py-2">
-            <span className="flex-1 min-w-0 truncate text-sm text-gray-200">{s.nome}</span>
+            <div className="flex-1 min-w-0">
+              <div className="truncate text-sm text-gray-200">{s.nome}</div>
+              <EstadoDaBusca s={s} onLegenda={podeLerSites() ? (pt) => fazer(() => apiPost('/anime/sites/' + s.id + '/legenda', { pt }), 'Não consegui guardar.') : undefined} />
+            </div>
             {s.id === d.preferido
               ? <span className="text-xs text-amber-300 whitespace-nowrap">★ preferido</span>
               : <button onClick={() => fazer(() => apiPost('/anime/sites/preferido', { id: s.id }), 'Não consegui mudar o preferido.')} className="text-xs text-azul hover:underline whitespace-nowrap">tornar preferido</button>}
@@ -52,7 +60,7 @@ function SitesSecao() {
           </div>
         ))}
       </div>
-      <p className="text-xs text-gray-500 mt-2">O botão Assistir procura primeiro no site preferido. A Pesquisa anime procura em todos.</p>
+      <p className="text-xs text-gray-500 mt-2">O botão Assistir procura primeiro no site preferido. A Pesquisa anime procura em todos. Site novo: o app descobre sozinho como ele pesquisa.</p>
     </Secao>
   );
 }
@@ -121,7 +129,7 @@ function BackupSecao() {
   );
 }
 
-function Secao({ titulo, children }) {
+export function Secao({ titulo, children }) {
   return (
     <div className="bg-painel border border-borda rounded-xl p-4 mb-4">
       <div className="text-sm font-semibold text-white mb-3">{titulo}</div>

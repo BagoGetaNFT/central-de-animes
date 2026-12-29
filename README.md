@@ -12,8 +12,13 @@ temporada, quais mangás vão virar anime e onde assistir. Um arquivo só, sem i
 - **Pesquisa** com sugestões enquanto você digita, por nome em inglês, japonês ou português
 - **Favoritos** com aviso de episódio novo e controle do que você já viu
 - **Animes da semana**, **calendário** da temporada atual e da próxima
-- **Lançamentos** e **adaptações** de mangá, manhwa e manhua
-- **Onde assistir**: mostra os serviços oficiais de cada anime e procura nos sites que você cadastrar
+- **Lançamentos** e **adaptações** de mangá, manhwa e manhua: o que já virou anime e o que ainda vai virar
+- **Onde assistir**: mostra os serviços oficiais de cada anime, procura nos sites que você cadastrar e
+  recomenda o melhor, com prioridade pra temporada certa, legenda em português e qualidade
+- **Site novo sem configurar**: cole o link e o app descobre sozinho como aquele site pesquisa
+- **Legenda em português** ligada sozinha quando o player tem
+- **Login** uma vez só na Netflix, Prime Video, Crunchyroll, Disney+ e HBO Max. A senha vai direto pro
+  serviço: o app não vê nem guarda
 - **Janela de assistir** com bloqueio de anúncio, de aba nova e de download
 - Sinopse traduzida pra português (tradução automática), capas +18 desfocadas e backup automático
 
@@ -23,7 +28,9 @@ temporada, quais mangás vão virar anime e onde assistir. Um arquivo só, sem i
 |:---:|:---:|
 | ![Animes da semana, separados por dia](imagens/semana.jpg) | ![Calendário da próxima temporada](imagens/calendario.jpg) |
 | **Pesquisa com sugestões** | **Página do anime** |
-| ![Sugestões aparecendo enquanto digita](imagens/pesquisa.jpg) | ![Sinopse, episódios vistos e onde assistir](imagens/anime.jpg) |
+| ![Sugestões aparecendo enquanto digita](imagens/pesquisa.jpg) | ![Site recomendado e a lista de onde assistir](imagens/anime.jpg) |
+| **Adaptações: já lançou e vai ganhar** | **Login dos serviços** |
+| ![Mangás que já viraram ou vão virar anime](imagens/adaptacoes.jpg) | ![Aba pra entrar na Netflix, Prime Video, Crunchyroll e outros](imagens/login.jpg) |
 
 ## Como usar
 

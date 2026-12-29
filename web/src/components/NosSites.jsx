@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { abrirLeitura, abrirLeituraBusca, ehDesktop, ehOficial, paginasOficiais, podeLerSites, buscarNoSite } from '../lib/leitor.js';
 import { urlsDeBusca } from '../lib/animeNomes.js';
-import { alturaMedida, nomeQualidade } from '../lib/recomenda.js';
+import { alturaMedida, idiomaDeFora, legendaPt, nomeQualidade } from '../lib/recomenda.js';
 
 function SeloAudio({ audio }) {
   if (audio === 'dublado') return <span className="flex-shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-verde/20 text-green-300 border border-verde/40">DUBLADO</span>;
@@ -14,26 +14,37 @@ function SeloAudio({ audio }) {
 //  aceitar = nomes que valem como "é esse" (padrão: os mesmos)
 //  continuacao = é 2ª temporada em diante (o dublado do site pode ser só da 1ª)
 //  animes = fichas da AniList, de onde sai a página na Crunchyroll e na Netflix
+//  refazer = { idDoSite: n } muda quando a busca daquele site foi trocada e vale procurar de novo
 //  onDetalhes / onUsarLink = ações opcionais em cada resultado
-export default function NosSites({ sites, animes, nomes, aceitar, titulo, onDetalhes, onUsarLink, linkSalvo, continuacao = false, animeId, qualidade, onResultados }) {
+export default function NosSites({ sites, animes, nomes, aceitar, titulo, onDetalhes, onUsarLink, linkSalvo, continuacao = false, animeId, qualidade, legendas, onResultados, refazer }) {
   const [res, setRes] = useState({});
-  const chave = JSON.stringify([sites.map((s) => s.id), nomes, aceitar]);
+  // Procura só nos sites que faltam: pôr um site novo não refaz a busca nos outros.
+  const base = JSON.stringify([nomes, aceitar]);
+  const vez = (s) => refazer?.[s.id] || 0;
+  const chave = JSON.stringify([sites.map((s) => [s.id, vez(s), s.busca]), base]);
+  const feito = useRef({ base: null, vezes: new Map() });
   const pode = podeLerSites();
 
   useEffect(() => {
-    let vivo = true;
-    setRes({});
+    if (feito.current.base !== base) { feito.current = { base, vezes: new Map() }; setRes({}); }
+    const agora = feito.current;
     if (pode) for (const s of sites) {
+      const ja = agora.vezes.get(s.id);
+      // O app aprendeu a pesquisar no site depois da resposta: só procura de novo se ainda não tinha achado.
+      const aprendeu = ja && ja.busca !== s.busca && res[s.id] && res[s.id].status !== 'achou';
+      if (ja && ja.n === vez(s) && !aprendeu) continue;
+      agora.vezes.set(s.id, { n: vez(s), busca: s.busca });
+      setRes(({ [s.id]: _velho, ...m }) => m);
       if (ehOficial(s.home)) {
         const itens = paginasOficiais(s, animes);
         setRes((m) => ({ ...m, [s.id]: { status: itens.length ? 'achou' : 'oficial', itens } }));
         continue;
       }
-      buscarNoSite({ urls: urlsDeBusca(s, nomes), nomes: aceitar || nomes })
+      buscarNoSite({ urls: urlsDeBusca(s, nomes), nomes: aceitar || nomes, site: s.id, termos: nomes })
         .catch(() => ({ status: 'erro', itens: [] }))
-        .then((r) => { if (vivo) setRes((m) => ({ ...m, [s.id]: r })); });
+        // Resposta de uma busca que já foi trocada por outra não entra.
+        .then((r) => { if (feito.current === agora) setRes((m) => ({ ...m, [s.id]: r })); });
     }
-    return () => { vivo = false; };
     // eslint-disable-next-line
   }, [chave]);
 
@@ -58,16 +69,20 @@ export default function NosSites({ sites, animes, nomes, aceitar, titulo, onDeta
               : dub.parecido.length ? 'Dublado só apareceu em títulos parecidos; confira na lista se é o mesmo anime.'
                 : 'Nenhum resultado marcado como dublado nos seus sites.'}
       </p>
-      {sites.map((s) => {
-        const r = res[s.id];
+      {sites.map((cadastro) => {
+        const r = res[cadastro.id];
+        // O app pode ter acabado de descobrir como ele pesquisa: vale o que foi conferido por último.
+        const s = r?.site && (r.site.busca_em || 0) >= (cadastro.busca_em || 0) ? { ...cadastro, ...r.site } : cadastro;
+        const naoSabe = r && r.status !== 'achou' && s.busca_ok === false;
+        const pt = legendaPt(s, legendas, animeId, r?.itens[0]?.url), fora = idiomaDeFora(s, pt);
         const medida = nomeQualidade(alturaMedida(qualidade, s, animeId, r?.itens[0]?.url));
         return (
           <div key={s.id} className="rounded-xl border border-borda bg-painel2/50 p-3">
             <div className="flex items-center gap-2 text-sm">
-              <span className="font-semibold text-white truncate flex-1">{s.nome}{medida && <span className="ml-2 text-[11px] font-normal text-green-300" title="Medido no player enquanto você assistia">{medida}</span>}</span>
+              <span className="font-semibold text-white truncate flex-1">{s.nome}{medida && <span className="ml-2 text-[11px] font-normal text-green-300" title="Medido no player enquanto você assistia">{medida}</span>}{fora && <span className="ml-2 text-[11px] font-normal text-amber-300">{fora}</span>}{pt && s.idioma && s.idioma !== 'pt' && <span className="ml-2 text-[11px] font-normal text-green-300">legenda em português</span>}</span>
               {pode && (
                 <span className="text-[11px] text-gray-400">
-                  {!r ? 'procurando…' : r.status === 'achou' ? `${r.itens.length} encontrado${r.itens.length > 1 ? 's' : ''}` : r.status === 'oficial' ? 'não sei se tem: abra a busca' : r.status === 'nada' ? 'não encontrou' : 'não consegui ler o site'}
+                  {!r ? 'procurando…' : r.status === 'achou' ? `${r.itens.length} encontrado${r.itens.length > 1 ? 's' : ''}` : r.status === 'oficial' ? 'não sei se tem: abra a busca' : s.humano ? 'pede verificação: abra a busca' : naoSabe ? 'não sei pesquisar neste site' : r.status === 'nada' ? 'não encontrou' : 'não consegui ler o site'}
                 </span>
               )}
               <button onClick={() => abrirLeituraBusca(urlsDeBusca(s, nomes), titulo, animeId)}

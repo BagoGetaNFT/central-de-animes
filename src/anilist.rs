@@ -33,7 +33,7 @@ const CAMPOS: &str = "
   trailer{ id site }
   externalLinks{ site url type }
   tags{ name rank }
-  relations{ edges{ relationType node{ type countryOfOrigin } } }";
+  relations{ edges{ relationType node{ type countryOfOrigin coverImage{ extraLarge } } } }";
 
 pub static HTTP: LazyLock<reqwest::Client> = LazyLock::new(|| {
     reqwest::Client::builder()
@@ -278,10 +278,22 @@ pub fn streaming(n: &Value) -> Vec<Value> {
         .collect()
 }
 
+/// Anime sem capa ainda: usa a do mangá de origem; se não tiver, a da temporada anterior.
+fn capa_da_origem(n: &Value, tem: impl Fn(&Value) -> bool) -> Value {
+    ["ADAPTATION", "SOURCE", "PREQUEL", "PARENT"]
+        .iter()
+        .flat_map(|r| lista(&n["relations"]["edges"]).iter().filter(move |e| e["relationType"] == *r))
+        .map(|e| &e["node"]["coverImage"]["extraLarge"])
+        .find(|c| tem(c))
+        .cloned()
+        .unwrap_or(Value::Null)
+}
+
 pub fn normalizar(n: &Value) -> Value {
     let t = &n["title"];
     let capa = primeiro(&[&n["coverImage"]["extraLarge"], &n["coverImage"]["large"]]);
-    let capa = if capa.as_str().is_some_and(|c| RE_SEM_CAPA.is_match(c)) { Value::Null } else { capa };
+    let tem = |c: &Value| c.as_str().is_some_and(|c| !c.is_empty() && !RE_SEM_CAPA.is_match(c));
+    let capa = if tem(&capa) { capa } else { capa_da_origem(n, tem) };
     let (trailer, streaming) = (trailer(n), streaming(n));
 
     let (mut dia, mut proximo) = (None, Value::Null);

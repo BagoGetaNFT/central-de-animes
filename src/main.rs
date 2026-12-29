@@ -5,12 +5,15 @@
 mod anilist;
 mod api;
 mod backups;
+mod busca;
 mod calendario;
 mod db;
 mod janelas;
+mod logins;
 mod navegador;
 mod protecao;
 mod sites;
+mod temporadas;
 #[cfg(test)]
 mod testes;
 mod traduzir;
@@ -83,6 +86,14 @@ fn preparar(app: AppHandle) -> Result<(), String> {
     });
     backups::automatico(&e.db);
     e.protecao.manter_atualizada();
+    let e2 = e.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(12)).await; // deixa o app abrir primeiro
+        loop {
+            janelas::descobrir_novos(&e2).await;
+            tokio::time::sleep(Duration::from_secs(1800)).await; // o site que não abriu ganha outra chance
+        }
+    });
     calendario::agendar(e.clone());
     janelas::principal(&e).map_err(db::txt)
 }

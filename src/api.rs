@@ -1,6 +1,6 @@
 //! API local que as telas usam (só este PC acessa) e os arquivos das telas.
 use crate::db::{agora, agora_ms, Res};
-use crate::{anilist, backups, calendario, janelas, navegador, sites, traduzir, Estado, VERSAO};
+use crate::{anilist, backups, calendario, janelas, logins, navegador, sites, temporadas, traduzir, Estado, VERSAO};
 use axum::{
     extract::{DefaultBodyLimit, Path, Query, Request, State},
     http::{header, HeaderMap, Method, StatusCode, Uri},
@@ -45,6 +45,7 @@ pub fn rotas(e: Arc<Estado>) -> Router {
         .route("/api/anime/adaptacoes", get(|s: E| ver_lista(s, "adaptacoes")))
         .route("/api/anime/adaptacoes/atualizar", post(renovar_adaptacoes))
         .route("/api/anime/temporada", get(temporada))
+        .route("/api/anime/temporadas/{id}", get(vizinhas).post(marcar_temporada))
         .route("/api/anime/buscar", get(buscar))
         .route("/api/anime/nomes", get(|State(e): E| async move { Json(calendario::nomes(&e)) }))
         .route("/api/anime/favoritos", get(favoritos))
@@ -53,10 +54,12 @@ pub fn rotas(e: Arc<Estado>) -> Router {
         .route("/api/anime/sites", get(ver_sites).post(novo_site))
         .route("/api/anime/sites/preferido", post(site_preferido))
         .route("/api/anime/sites/{id}", delete(tirar_site))
+        .route("/api/anime/sites/{id}/legenda", post(legenda_do_site))
         .route("/api/anime/qualidade", post(qualidade))
         .route("/api/navegadores", get(|State(e): E| async move { Json(navegador::resumo(&e.db)) }).post(escolher_navegador))
         .route("/api/backups", get(|State(e): E| async move { Json(Value::from(backups::listar(&e.db))) }).post(novo_backup))
         .route("/api/backups/restaurar", post(restaurar))
+        .route("/api/logins", get(|State(e): E| async move { Json(logins::resumo(&e)) }))
         .route("/api/desktop/{acao}", post(desktop))
         .fallback(tela)
         .layer(DefaultBodyLimit::max(1024 * 1024))
@@ -67,10 +70,12 @@ pub fn rotas(e: Arc<Estado>) -> Router {
 // Um site aberto na janela de assistir não pode mexer nos dados: só vale pedido vindo
 // da própria tela do app.
 async fn so_o_app(State(e): E, cab: HeaderMap, req: Request, prox: Next) -> Response {
-    let ler = |n| cab.get(n).map(|v| v.as_bytes());
+    let ler = |n: header::HeaderName| cab.get(n).map(|v| v.as_bytes());
     let host_ok = ler(header::HOST) == Some(e.base.trim_start_matches("http://").as_bytes());
     let origem_ok = ler(header::ORIGIN).is_none_or(|o| o == e.base.as_bytes());
-    if !host_ok || !origem_ok {
+    // Imagem ou link de outra página não manda Origin, mas o navegador diz de onde veio.
+    let de_fora = ler("sec-fetch-site".parse().unwrap()).is_some_and(|s| s != b"same-origin" && s != b"none");
+    if !host_ok || !origem_ok || de_fora {
         return Falha(StatusCode::FORBIDDEN, "acesso negado".into()).into_response();
     }
     prox.run(req).await
@@ -177,6 +182,19 @@ async fn temporada(State(e): E, Query(q): Query<HashMap<String, String>>) -> R {
     }
     Ok(Json(json!({ "qual": qual, "meta": meta, "atualizado_em": cal["atualizado_em"], "animes": b["animes"].take() })))
 }
+async fn vizinhas(State(e): E, Path(id): Path<i64>) -> R {
+    if id <= 0 {
+        return Err(Falha(RUIM, "id inválido".into()));
+    }
+    // Sem a AniList, as marcas da pessoa ainda valem.
+    let mut r = temporadas::buscar(id).await.unwrap_or_else(|_| json!({ "formato": null, "prequela": null, "vizinhas": null }));
+    r["marcas"] = temporadas::marcas(&e.db, id);
+    Ok(Json(r))
+}
+async fn marcar_temporada(State(e): E, Path(id): Path<i64>, Json(b): Json<Value>) -> R {
+    let marcas = temporadas::marcar(&e.db, id, &b).map_err(com(RUIM))?;
+    Ok(Json(json!({ "ok": true, "marcas": marcas })))
+}
 async fn buscar(State(e): E, Query(q): Query<HashMap<String, String>>) -> R {
     let q: String = q.get("q").map(|s| s.trim().chars().take(120).collect()).unwrap_or_default();
     if q.chars().count() < 2 {
@@ -237,6 +255,9 @@ async fn tracking(State(e): E, Path(id): Path<i64>, corpo: Option<Json<Value>>) 
     let (seguindo, favorito) = (marca("seguindo"), marca("favorito"));
     let texto = |v: Value| v.as_str().filter(|s| !s.is_empty()).map(str::to_owned);
     let link = texto(b.get("site_url").cloned().unwrap_or_else(|| antes("site_url")));
+    if link.as_deref().is_some_and(|l| !l.starts_with("http://") && !l.starts_with("https://")) {
+        return Err(Falha(RUIM, "O link precisa começar com http:// ou https://".into()));
+    }
     let titulo = texto(b["titulo"].clone()).or(texto(antes("titulo")));
     e.db.executar(
         "INSERT INTO anime_tracking (anilist_id, titulo, ep_visto, seguindo, favorito, site_url, atualizado_em) VALUES (?,?,?,?,?,?,?)
@@ -272,13 +293,23 @@ async fn sinopse(State(e): E, Path(id): Path<i64>, corpo: Option<Json<Value>>) -
 async fn ver_sites(State(e): E) -> Json<Value> {
     let mut r = sites::resumo(&e.db);
     r["qualidade"] = sites::qualidade(&e.db);
+    r["legendas"] = sites::legendas(&e.db);
+    for s in r["sites"].as_array_mut().into_iter().flatten() {
+        s["descobrindo"] = janelas::descobrindo(s["id"].as_str().unwrap_or("")).into();
+        s["conferir"] = sites::nunca_conferido(s).into();
+    }
     Json(r)
 }
 async fn novo_site(State(e): E, Json(b): Json<Value>) -> R {
-    sites::adicionar(&e.db, b["url"].as_str().unwrap_or(""), b["nome"].as_str().unwrap_or("")).map(Json).map_err(com(RUIM))
+    let r = sites::adicionar(&e.db, b["url"].as_str().unwrap_or(""), b["nome"].as_str().unwrap_or("")).map_err(com(RUIM))?;
+    tauri::async_runtime::spawn(async move { janelas::descobrir_novos(&e).await });
+    Ok(Json(r))
 }
 async fn tirar_site(State(e): E, Path(id): Path<String>) -> R {
     sites::remover(&e.db, &id).map(Json).map_err(com(INTERNO))
+}
+async fn legenda_do_site(State(e): E, Path(id): Path<String>, Json(b): Json<Value>) -> R {
+    sites::marcar_legenda(&e.db, &id, b["pt"].as_bool()).map(Json).map_err(com(RUIM))
 }
 async fn site_preferido(State(e): E, Json(b): Json<Value>) -> R {
     sites::preferir(&e.db, b["id"].as_str().unwrap_or("")).map(Json).map_err(com(RUIM))
@@ -326,9 +357,22 @@ async fn desktop(State(e): E, Path(acao): Path<String>, cab: HeaderMap, Json(b):
             janelas::assistir(&e, urls, titulo, anime);
             true.into()
         }
+        ("entrar", _) => {
+            let s = logins::SERVICOS.iter().find(|s| b["servico"] == s.id).ok_or(Falha(RUIM, "serviço desconhecido".into()))?;
+            navegador::usar_no_app(&e.db, s.id).map_err(com(INTERNO))?;
+            janelas::entrar(&e, s);
+            true.into()
+        }
         ("buscar-no-site", _) => {
             let nomes: Vec<String> = b["nomes"].as_array().into_iter().flatten().filter_map(|n| n.as_str().map(str::to_owned)).collect();
-            janelas::buscar_no_site(&e, urls, nomes).await
+            let termos: Vec<String> = b["termos"].as_array().into_iter().flatten().filter_map(|n| n.as_str().map(str::to_owned)).take(5).collect();
+            let id = b["site"].as_str().unwrap_or("").to_owned();
+            // Numa tarefa à parte: se a tela desistir de esperar, a janela escondida fecha do mesmo jeito.
+            tauri::async_runtime::spawn(async move { janelas::buscar_no_site(&e, urls, nomes, &id, termos).await }).await.map_err(|x| Falha(INTERNO, x.to_string()))?
+        }
+        ("ver-legenda", Some(u)) => {
+            let anime = anime.filter(|a| *a > 0).ok_or(Falha(RUIM, "anime inválido".into()))?;
+            tauri::async_runtime::spawn(async move { janelas::ver_legenda(&e, &u, anime).await }).await.map_err(|x| Falha(INTERNO, x.to_string()))?
         }
         _ => return Err(Falha(RUIM, "pedido inválido".into())),
     }))

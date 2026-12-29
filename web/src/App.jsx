@@ -10,11 +10,12 @@ import AnimeLancamentos from './views/AnimeLancamentos.jsx';
 import AnimePesquisa from './views/AnimePesquisa.jsx';
 import AnimeFavoritos from './views/AnimeFavoritos.jsx';
 import ConfigAnime from './views/ConfigAnime.jsx';
+import Login from './views/Login.jsx';
 
 // Qualquer outra rota cai no início.
 const TELAS = {
   'pesquisa-anime': AnimePesquisa, 'favoritos-anime': AnimeFavoritos, temporada: AnimeTemporada,
-  calendario: AnimeCalendario, lancamentos: AnimeLancamentos, anime: AnimeAdaptacoes, config: ConfigAnime,
+  calendario: AnimeCalendario, lancamentos: AnimeLancamentos, anime: AnimeAdaptacoes, login: Login, config: ConfigAnime,
 };
 
 export default function App() {

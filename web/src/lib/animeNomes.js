@@ -9,7 +9,13 @@ function rotuloNome(s) {
 // Tira de um título o "Season 2 / 2nd Season / 第2期 / Part 2 / II" etc.,
 // deixando só o NOME do anime (que é como os sites de leitura o indexam).
 export function soNome(s) {
-  let t = (s || '').trim();
+  let t = (s || '').trim(), antes;
+  do { antes = t; t = tirarTemporada(t); } while (t && t !== antes); // "Season 2 Part 2"
+  return t || (s || '').trim();
+}
+function tirarTemporada(t) {
+  t = t.replace(/\s*[:\-–—]?\s*(first|second|third|fourth|fifth|sixth)\s+season\s*$/i, '');
+  t = t.replace(/\s*[:\-–—]?\s*(\d+\s*[ªºa]?\s*temporada|temporada\s*\d+)\s*$/i, '');
   t = t.replace(/\s*\d+\s*(st|nd|rd|th)\s+season\s*$/i, '');
   t = t.replace(/\s*[:\-–—]?\s*(the\s+)?(final\s+)?season\s*\d*\s*$/i, '');
   t = t.replace(/\s*(part|cour|chapter)\s*\d+\s*$/i, '');
@@ -19,7 +25,7 @@ export function soNome(s) {
   t = t.replace(/\s*\d+\s*期\s*$/u, '');
   t = t.replace(/\s+(II|III|IV|V|VI)\s*$/, '');
   t = t.replace(/\s*[:\-–—]\s*$/, '').replace(/\s{2,}/g, ' ').trim();
-  return t || (s || '').trim();
+  return t;
 }
 // Monta a lista de nomes pra tentar na busca (sem repetir).
 export function nomesDeBusca(a) {

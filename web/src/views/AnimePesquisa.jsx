@@ -5,6 +5,7 @@ import AnimeModal from '../components/AnimeModal.jsx';
 import CampoAnime from '../components/CampoAnime.jsx';
 import CardAnime from '../components/CardAnime.jsx';
 import NosSites from '../components/NosSites.jsx';
+import { comPrincipais } from '../lib/recomenda.js';
 import { nomesDeBusca, soNome } from '../lib/animeNomes.js';
 import { useRota } from '../lib/router.js';
 
@@ -25,7 +26,8 @@ export default function AnimePesquisa() {
   const [sel, setSel] = useState(null);
   const pedido = useRef(0);
 
-  useEffect(() => { apiGet('/anime/sites').then((r) => setSites(r.sites || [])).catch(() => {}); }, []);
+  const carregarSites = () => apiGet('/anime/sites').then((r) => setSites(r.sites || [])).catch(() => {});
+  useEffect(() => { carregarSites(); }, []);
 
   // Veio de outra aba já com o nome (#/pesquisa-anime/naruto): pesquisa direto.
   const { param } = useRota();
@@ -94,7 +96,7 @@ export default function AnimePesquisa() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-white">🔎 Pesquisa anime</h1>
-          <p className="text-sm text-gray-400">Procure pelo nome, veja a sinopse e os episódios, e descubra em qual dos seus sites tem.</p>
+          <p className="text-sm text-gray-400">Procure pelo nome, veja a sinopse e os episódios, e descubra onde assistir.</p>
         </div>
         <ToggleNsfw />
       </div>
@@ -124,14 +126,14 @@ export default function AnimePesquisa() {
           {animes.length === 0 && !erro && <Vazio icone="🤷">Nenhum anime com esse nome na AniList. Tente em inglês ou japonês, ou veja abaixo se algum site seu tem.</Vazio>}
 
           <section className="mt-8 max-w-3xl">
-            <h2 className="text-lg font-semibold text-white mb-2">Nos seus sites</h2>
+            <h2 className="text-lg font-semibold text-white mb-2">Onde assistir</h2>
             {aviso && <p className="mb-2 text-sm text-amber-300">{aviso}</p>}
-            <NosSites animes={animes} sites={sites} nomes={[...new Set([q, ...primeiros.slice(0, 2)])]} aceitar={[q, ...primeiros]} titulo={q} onDetalhes={detalhesDoSite} />
+            <NosSites animes={animes} sites={comPrincipais(sites)} nomes={[...new Set([q, ...primeiros.slice(0, 2)])]} aceitar={[q, ...primeiros]} titulo={q} onDetalhes={detalhesDoSite} />
           </section>
         </>
       )}
 
-      {sel && <AnimeModal a={sel} verSites onFechar={() => setSel(null)} onMudou={(m) => m && trocar(sel.id, m)} />}
+      {sel && <AnimeModal a={sel} verSites onFechar={() => { setSel(null); carregarSites(); }} onMudou={(m) => m && trocar(sel.id, m)} />}
     </div>
   );
 }

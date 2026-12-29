@@ -19,13 +19,22 @@ fn programa(id: &str) -> Option<PathBuf> {
         .find(|p| p.is_file())
 }
 
-pub fn servico_de(u: &url::Url) -> Option<&'static str> {
-    match crate::protecao::site_de(u.as_str()).as_str() {
-        "netflix.com" => Some("netflix"),
-        "crunchyroll.com" => Some("crunchyroll"),
-        "primevideo.com" | "disneyplus.com" | "hbomax.com" | "max.com" => Some("outros"),
-        _ => None,
+/// Como o serviço aparece em "onde abrir", nas Configurações.
+fn grupo(id: &'static str) -> &'static str {
+    if SERVICOS.iter().any(|s| s.0 == id) { id } else { "outros" }
+}
+
+/// Quem entra na conta pela aba Login quer assistir por aqui.
+pub fn usar_no_app(b: &Banco, id: &'static str) -> Res<()> {
+    let atual = escolhas(b);
+    match atual.get(grupo(id)).and_then(Value::as_str) {
+        None | Some("") => Ok(()),
+        Some(_) => escolher(b, grupo(id), "").map(|_| ()),
     }
+}
+
+pub fn servico_de(u: &url::Url) -> Option<&'static str> {
+    crate::logins::do_dominio(&crate::protecao::site_de(u.as_str())).map(|s| grupo(s.id))
 }
 
 pub fn eh_oficial(link: &str) -> bool {
